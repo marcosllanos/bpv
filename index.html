@@ -12,11 +12,17 @@
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
             height: 100vh; width: 100vw; display: flex; background-color: var(--bg-color);
         }
-        #sidebar {
+        .sidebar {
             width: var(--panel-width); height: 100vh;
             background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px);
-            padding: 20px; z-index: 100; box-shadow: 2px 0 10px rgba(0,0,0,0.1);
+            padding: 20px; z-index: 100;
             display: flex; flex-direction: column; gap: 15px; flex-shrink: 0; overflow-y: auto;
+        }
+        #sidebar-left {
+            box-shadow: 2px 0 10px rgba(0,0,0,0.1);
+        }
+        #sidebar-right {
+            box-shadow: -2px 0 10px rgba(0,0,0,0.1);
         }
         #container3d { flex-grow: 1; height: 100vh; background: var(--bg-color); position: relative; }
         
@@ -64,11 +70,12 @@
             border: 1px solid #bbb;
         }
         .legend-labels { display: flex; justify-content: space-between; font-size: 0.75em; color: #666; }
+        .empty-hint { font-size: 0.85em; color: #777; font-style: italic; margin: 0; }
     </style>
 </head>
 <body>
 
-    <aside id="sidebar">
+    <aside id="sidebar-left" class="sidebar">
         <section>
             <h3>Carga de Datos</h3>
             <label for="file-input" class="upload-btn">CARGAR JSON</label>
@@ -78,26 +85,6 @@
             <div id="pallet-selector-container" style="display:none;">
                 <div class="slider-label">Listado de Pallets:</div>
                 <select id="pallet-select"></select>
-            </div>
-        </section>
-
-        <section id="pallet-info-section" style="display:none;">
-            <h3>Información del Pallet</h3>
-            <div class="info-panel">
-                <div class="info-row"><strong>ID Pallet:</strong> <span id="summary-pallet-id">-</span></div>
-                <div class="info-row"><strong>Peso Total:</strong> <span id="summary-weight">-</span></div>
-                <div class="info-row"><strong>Volumen Usado:</strong> <span id="summary-volume">-</span></div>
-                <div class="info-row"><strong>Centro de Masas (X,Y,Z):</strong> <br><span id="summary-com">-</span></div>
-                <div class="checkbox-container">
-                    <input type="checkbox" id="toggle-com" checked>
-                    <label for="toggle-com">Ver Centro de Masas</label>
-                </div>
-                <div class="info-row" style="margin-top:10px; margin-bottom:2px;"><strong>Escala de Peso:</strong></div>
-                <div class="legend-bar"></div>
-                <div class="legend-labels">
-                    <span id="legend-min">Menor peso</span>
-                    <span id="legend-max">Mayor peso</span>
-                </div>
             </div>
         </section>
 
@@ -119,6 +106,30 @@
             <div class="slider-label">Zoom <span id="val-zoom">100%</span></div>
             <input type="range" id="slider-zoom" min="10" max="200" value="100">
         </section>
+    </aside>
+
+    <div id="container3d"></div>
+
+    <aside id="sidebar-right" class="sidebar">
+        <section id="pallet-info-section" style="display:none;">
+            <h3>Información del Pallet</h3>
+            <div class="info-panel">
+                <div class="info-row"><strong>ID Pallet:</strong> <span id="summary-pallet-id">-</span></div>
+                <div class="info-row"><strong>Peso Total:</strong> <span id="summary-weight">-</span></div>
+                <div class="info-row"><strong>Volumen Usado:</strong> <span id="summary-volume">-</span></div>
+                <div class="info-row"><strong>Centro de Masas (X,Y,Z):</strong> <br><span id="summary-com">-</span></div>
+                <div class="checkbox-container">
+                    <input type="checkbox" id="toggle-com" checked>
+                    <label for="toggle-com">Ver Centro de Masas</label>
+                </div>
+                <div class="info-row" style="margin-top:10px; margin-bottom:2px;"><strong>Escala de Peso:</strong></div>
+                <div class="legend-bar"></div>
+                <div class="legend-labels">
+                    <span id="legend-min">Menor peso</span>
+                    <span id="legend-max">Mayor peso</span>
+                </div>
+            </div>
+        </section>
 
         <section id="details-panel" class="info-panel" style="display:none;">
             <h3>Detalles del Item</h3>
@@ -130,9 +141,9 @@
             <div class="info-row"><strong>Apilable:</strong> <span id="det-stack"></span></div>
             <div id="color-box" class="color-preview"></div>
         </section>
-    </aside>
 
-    <div id="container3d"></div>
+        <p id="right-empty-hint" class="empty-hint">Carga un archivo JSON para ver la información del pallet y los detalles de cada item.</p>
+    </aside>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 
@@ -257,7 +268,7 @@
 
         function deselectBox() {
             if (selectedBox) {
-                selectedBox.material.opacity = 0.5;
+                selectedBox.material.opacity = 0.7;
                 selectedBox = null;
             }
             document.getElementById('details-panel').style.display = 'none';
@@ -277,7 +288,6 @@
                 ratio = (weight - minWeight) / (maxWeight - minWeight);
                 ratio = Math.max(0, Math.min(1, ratio));
             }
-            // 120° = verde (menor peso) -> 0° = rojo (mayor peso)
             const hueDegrees = (1 - ratio) * 120;
             const color = new THREE.Color();
             color.setHSL(hueDegrees / 360, 0.78, 0.46);
@@ -293,6 +303,7 @@
 
             document.getElementById('sequence-controls').style.display = 'block';
             document.getElementById('pallet-info-section').style.display = 'block';
+            document.getElementById('right-empty-hint').style.display = 'none';
 
             document.getElementById('summary-pallet-id').innerText = pallet.palletID ?? '-';
             document.getElementById('summary-weight').innerText = (pallet.totalWeight !== undefined && pallet.totalWeight !== null) ? `${pallet.totalWeight} g` : 'N/A';
@@ -384,7 +395,6 @@
             document.getElementById('legend-min').innerText = weights.length > 0 ? `${minWeight} g` : 'Menor peso';
             document.getElementById('legend-max').innerText = weights.length > 0 ? `${maxWeight} g` : 'Mayor peso';
 
-            // Mismo color para items con el mismo itemID
             const colorById = new Map();
             items.forEach((item) => {
                 if (!item) return;
