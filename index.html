@@ -534,7 +534,10 @@
             const items = Array.isArray(pallet.packagedItems)
                 ? [...pallet.packagedItems].sort(compareItemsByPlacement)
                 : [];
-            const weights = items
+            const allOrderItems = (jsonData && Array.isArray(jsonData.pallets))
+                ? jsonData.pallets.flatMap(p => Array.isArray(p && p.packagedItems) ? p.packagedItems : [])
+                : items;
+            const weights = allOrderItems
                 .map(it => it && typeof it.weight === 'number' && !Number.isNaN(it.weight) ? it.weight : null)
                 .filter(w => w !== null);
             const minWeight = weights.length > 0 ? Math.min(...weights) : 0;
@@ -544,7 +547,7 @@
             document.getElementById('legend-max').innerText = weights.length > 0 ? `${maxWeight} g` : 'Mayor peso';
 
             const colorById = new Map();
-            items.forEach((item) => {
+            allOrderItems.forEach((item) => {
                 if (!item) return;
                 const key = item.itemID !== undefined && item.itemID !== null ? String(item.itemID) : String(item.itemName ?? '');
                 if (!colorById.has(key)) {
