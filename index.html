@@ -294,6 +294,23 @@
             return color;
         }
 
+        function compareItemsByPlacement(a, b) {
+            const originA = a && a.origin ? a.origin : {};
+            const originB = b && b.origin ? b.origin : {};
+
+            const zA = typeof originA.z === 'number' && !Number.isNaN(originA.z) ? originA.z : Infinity;
+            const zB = typeof originB.z === 'number' && !Number.isNaN(originB.z) ? originB.z : Infinity;
+            if (zA !== zB) return zA - zB;
+
+            const yA = typeof originA.y === 'number' && !Number.isNaN(originA.y) ? originA.y : Infinity;
+            const yB = typeof originB.y === 'number' && !Number.isNaN(originB.y) ? originB.y : Infinity;
+            if (yA !== yB) return yA - yB;
+
+            const xA = typeof originA.x === 'number' && !Number.isNaN(originA.x) ? originA.x : Infinity;
+            const xB = typeof originB.x === 'number' && !Number.isNaN(originB.x) ? originB.x : Infinity;
+            return xA - xB;
+        }
+
         function preparePallet(pallet) {
             while(palletGroup.children.length > 0) palletGroup.remove(palletGroup.children[0]);
             allItemsMeshes = [];
@@ -385,7 +402,9 @@
                 palletGroup.add(comMarkerGroup);
             }
 
-            const items = Array.isArray(pallet.packagedItems) ? pallet.packagedItems : [];
+            const items = Array.isArray(pallet.packagedItems)
+                ? [...pallet.packagedItems].sort(compareItemsByPlacement)
+                : [];
             const weights = items
                 .map(it => it && typeof it.weight === 'number' && !Number.isNaN(it.weight) ? it.weight : null)
                 .filter(w => w !== null);
