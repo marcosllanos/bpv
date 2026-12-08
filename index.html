@@ -239,7 +239,7 @@
             <h3>Items a mostrar</h3>
             <details class="dropdown-block">
                 <summary class="dropdown-summary">
-                    <span>Seleccionar por nombre</span>
+                    <span>Seleccionar por tipo</span>
                     <span id="selected-names-summary">0 / 0</span>
                 </summary>
                 <div id="items-filter-list" class="dropdown-content"></div>
@@ -251,7 +251,7 @@
             <div class="slider-label">Rotación <span id="val-yaw">45°</span></div>
             <input type="range" id="slider-yaw" min="0" max="360" value="45">
             <div class="slider-label">Inclinación <span id="val-pitch">20°</span></div>
-            <input type="range" id="slider-pitch" min="-45" max="45" value="20">
+            <input type="range" id="slider-pitch" min="-90" max="90" value="20">
             <div class="slider-label">Zoom <span id="val-zoom">100%</span></div>
             <input type="range" id="slider-zoom" min="10" max="200" value="100">
         </section>
@@ -366,28 +366,34 @@
             axesCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
         }
 
-        function projectAxisToScreen(dirThree, centerX, centerY, axisLen) {
-            const phi = THREE.MathUtils.degToRad(90 - camPitch);
+        function getCameraBasisVectors() {
+            const clampedPitch = Math.max(-90, Math.min(90, camPitch));
+            const phi = THREE.MathUtils.degToRad(90 - clampedPitch);
             const theta = THREE.MathUtils.degToRad(camYaw);
 
-            const camDir = new THREE.Vector3(
+            const dirFromTarget = new THREE.Vector3(
                 Math.sin(phi) * Math.cos(theta),
                 Math.cos(phi),
                 Math.sin(phi) * Math.sin(theta)
             ).normalize();
 
-            const worldUp = new THREE.Vector3(0, 1, 0);
-            const right = new THREE.Vector3().crossVectors(worldUp, camDir);
-            if (right.lengthSq() < 1e-6) {
-                right.set(1, 0, 0);
-            } else {
-                right.normalize();
-            }
-            const up = new THREE.Vector3().crossVectors(camDir, right).normalize();
+            const forwardXZ = new THREE.Vector3(
+                -Math.cos(theta),
+                0,
+                -Math.sin(theta)
+            ).normalize();
 
+            const right = new THREE.Vector3().crossVectors(forwardXZ, new THREE.Vector3(0, 1, 0)).normalize();
+            const up = new THREE.Vector3().crossVectors(dirFromTarget, right).normalize();
+
+            return { dirFromTarget, right, up };
+        }
+
+        function projectAxisToScreen(dirThree, centerX, centerY, axisLen) {
+            const { dirFromTarget, right, up } = getCameraBasisVectors();
             const sx = dirThree.dot(right);
             const sy = dirThree.dot(up);
-            const depth = dirThree.dot(camDir);
+            const depth = dirThree.dot(dirFromTarget);
 
             return {
                 x: centerX + sx * axisLen,
@@ -900,7 +906,7 @@
                 document.getElementById('val-yaw').innerText = Math.round(camYaw) + '°'; 
             };
             sPitch.oninput = (e) => { 
-                camPitch = parseFloat(e.target.value); 
+                camPitch = Math.max(-90, Math.min(90, parseFloat(e.target.value)));
                 document.getElementById('val-pitch').innerText = Math.round(camPitch) + '°'; 
             };
             sZoom.oninput = (e) => { 
@@ -918,7 +924,7 @@
                 if(!isMoving) return;
                 camYaw -= (e.clientX - px) * 0.5;
                 camPitch += (e.clientY - py) * 0.5;
-                camPitch = Math.max(-45, Math.min(45, camPitch));
+                camPitch = Math.max(-90, Math.min(90, camPitch));
 
                 sYaw.value = ((camYaw % 360) + 360) % 360;
                 sPitch.value = camPitch;
@@ -947,14 +953,15 @@
 
         function animate() {
             requestAnimationFrame(animate);
-            const phi = THREE.MathUtils.degToRad(90 - camPitch);
-            const theta = THREE.MathUtils.degToRad(camYaw);
-            
+            const { dirFromTarget, up } = getCameraBasisVectors();
             const currentRadius = baseRadius / camZoom;
 
-            camera.position.x = currentRadius * Math.sin(phi) * Math.cos(theta);
-            camera.position.y = currentRadius * Math.cos(phi);
-            camera.position.z = currentRadius * Math.sin(phi) * Math.sin(theta);
+            camera.up.copy(up);
+            camera.position.set(
+                dirFromTarget.x * currentRadius,
+                currentPalletDims.z / 2 + dirFromTarget.y * currentRadius,
+                dirFromTarget.z * currentRadius
+            );
             
             camera.lookAt(0, currentPalletDims.z / 2, 0);
             
