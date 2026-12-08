@@ -59,6 +59,103 @@
         h3 { margin: 0 0 10px 0; color: #333; font-size: 1.1em; border-bottom: 2px solid #ccc; padding-bottom: 5px; }
         .slider-label { display: flex; justify-content: space-between; font-size: 0.85em; margin-bottom: 5px; font-weight: 600; color: #555; }
         input[type=range] { width: 100%; height: 25px; cursor: pointer; margin-bottom: 10px; }
+
+        .dropdown-block {
+            border: 1px solid #d5d5d5;
+            border-radius: 8px;
+            background: #ffffff;
+            overflow: hidden;
+        }
+        .dropdown-summary {
+            list-style: none;
+            padding: 10px 12px;
+            font-weight: 700;
+            font-size: 0.9em;
+            color: #333;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #f8f9fa;
+            user-select: none;
+        }
+        .dropdown-summary::-webkit-details-marker { display: none; }
+        .dropdown-summary::after {
+            content: "▾";
+            font-size: 0.9em;
+            color: #555;
+            transition: transform 0.15s ease;
+        }
+        .dropdown-block:not([open]) .dropdown-summary::after {
+            transform: rotate(-90deg);
+        }
+        .dropdown-content {
+            padding: 8px 10px;
+            max-height: 185px;
+            overflow-y: auto;
+            touch-action: pan-y;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            border-top: 1px solid #ececec;
+        }
+        .filter-bulk-actions {
+            display: flex;
+            gap: 6px;
+            padding-bottom: 4px;
+            border-bottom: 1px solid #efefef;
+        }
+        .filter-bulk-btn {
+            flex: 1;
+            border: 1px solid #cfd6df;
+            background: #f5f7fa;
+            color: #333;
+            border-radius: 6px;
+            padding: 5px 8px;
+            font-size: 0.78em;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .filter-bulk-btn:hover {
+            background: #e9eef5;
+        }
+        .item-filter-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            font-size: 0.85em;
+            color: #333;
+            cursor: pointer;
+            padding: 3px 4px;
+            border-radius: 5px;
+        }
+        .item-filter-row:hover {
+            background: #f2f5f9;
+        }
+        .item-filter-left {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            min-width: 0;
+        }
+        .item-filter-left input[type="checkbox"] {
+            cursor: pointer;
+            width: 15px;
+            height: 15px;
+            flex-shrink: 0;
+        }
+        .item-filter-name {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .item-filter-count {
+            font-size: 0.78em;
+            color: #666;
+            font-weight: 600;
+            flex-shrink: 0;
+        }
         
         .info-panel {
             padding: 15px; background: #ffffff; border-radius: 10px;
@@ -100,6 +197,17 @@
                 <button id="btn-next" class="nav-btn">ADELANTE</button>
             </div>
             <div class="counter" id="item-counter">Items: 0 / 0</div>
+        </section>
+
+        <section id="items-filter-section" style="display:none;">
+            <h3>Items a mostrar</h3>
+            <details class="dropdown-block">
+                <summary class="dropdown-summary">
+                    <span>Seleccionar por nombre</span>
+                    <span id="selected-names-summary">0 / 0</span>
+                </summary>
+                <div id="items-filter-list" class="dropdown-content"></div>
+            </details>
         </section>
 
         <section>
@@ -159,6 +267,7 @@
         let scene, camera, renderer, palletGroup;
         let axesCanvas, axesCtx;
         let allItemsMeshes = [];
+        let allowedItemNames = new Set();
         let currentVisibleIndex = 0;
         let selectedBox = null;
         let comMarkerGroup = null;
@@ -225,7 +334,6 @@
             const phi = THREE.MathUtils.degToRad(90 - camPitch);
             const theta = THREE.MathUtils.degToRad(camYaw);
 
-            // Vector desde el objetivo hacia la cámara (misma parametrización que en animate())
             const camDir = new THREE.Vector3(
                 Math.sin(phi) * Math.cos(theta),
                 Math.cos(phi),
@@ -270,7 +378,6 @@
             ctx.lineCap = 'round';
             ctx.lineJoin = 'round';
 
-            // Línea principal hasta la base de la punta
             const baseX = x2 - ux * (headLen * 0.7);
             const baseY = y2 - uy * (headLen * 0.7);
             ctx.beginPath();
@@ -278,7 +385,6 @@
             ctx.lineTo(baseX, baseY);
             ctx.stroke();
 
-            // Punta de flecha
             const angle = Math.atan2(dy, dx);
             ctx.beginPath();
             ctx.moveTo(x2, y2);
@@ -287,7 +393,6 @@
             ctx.closePath();
             ctx.fill();
 
-            // Etiqueta del eje
             ctx.font = 'bold 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
@@ -306,7 +411,6 @@
 
             axesCtx.clearRect(0, 0, size, size);
 
-            // Mapeo de ejes del pallet (X, Y, Z) a coordenadas de Three.js (x_three=y, y_three=z, z_three=x)
             const axesDefs = [
                 { label: '+X', color: '#E53935', dir: new THREE.Vector3(0, 0, 1) },
                 { label: '+Y', color: '#2E7D32', dir: new THREE.Vector3(1, 0, 0) },
@@ -321,7 +425,6 @@
                 drawArrow(axesCtx, centerX, centerY, ax.tip.x, ax.tip.y, ax.color, ax.label);
             });
 
-            // Origen del sistema de coordenadas
             axesCtx.beginPath();
             axesCtx.arc(centerX, centerY, 3, 0, Math.PI * 2);
             axesCtx.fillStyle = '#333333';
@@ -370,22 +473,146 @@
             document.getElementById('pallet-selector-container').style.display = 'block';
         }
 
+        function getNormalizedItemName(item) {
+            if (!item || item.itemName === undefined || item.itemName === null || String(item.itemName).trim() === '') {
+                return 'Sin nombre';
+            }
+            return String(item.itemName);
+        }
+
+        function syncVisibleMeshes() {
+            allItemsMeshes.forEach((mesh, idx) => {
+                const itemName = mesh.userData ? mesh.userData._groupName : '';
+                const shouldShow = idx < currentVisibleIndex && allowedItemNames.has(itemName);
+                const isInScene = mesh.parent === palletGroup;
+
+                if (shouldShow && !isInScene) {
+                    palletGroup.add(mesh);
+                } else if (!shouldShow && isInScene) {
+                    palletGroup.remove(mesh);
+                    if (selectedBox === mesh) {
+                        deselectBox();
+                    }
+                }
+            });
+        }
+
+        function buildItemNameFilter(items) {
+            const listEl = document.getElementById('items-filter-list');
+            const summaryEl = document.getElementById('selected-names-summary');
+            listEl.innerHTML = '';
+            allowedItemNames.clear();
+
+            const countsByName = new Map();
+            items.forEach((item) => {
+                if (!item || !item.origin) return;
+                const name = getNormalizedItemName(item);
+                countsByName.set(name, (countsByName.get(name) || 0) + 1);
+            });
+
+            const uniqueNames = Array.from(countsByName.keys());
+            uniqueNames.forEach((name) => allowedItemNames.add(name));
+
+            const updateSummary = () => {
+                summaryEl.innerText = `${allowedItemNames.size} / ${uniqueNames.length}`;
+            };
+            updateSummary();
+
+            if (uniqueNames.length === 0) {
+                const emptyRow = document.createElement('div');
+                emptyRow.className = 'empty-hint';
+                emptyRow.innerText = 'No hay items en este pallet.';
+                listEl.appendChild(emptyRow);
+                document.getElementById('items-filter-section').style.display = 'block';
+                return;
+            }
+
+            const checkboxesByName = new Map();
+
+            const bulkActions = document.createElement('div');
+            bulkActions.className = 'filter-bulk-actions';
+
+            const btnAll = document.createElement('button');
+            btnAll.type = 'button';
+            btnAll.className = 'filter-bulk-btn';
+            btnAll.innerText = 'Todos';
+
+            const btnNone = document.createElement('button');
+            btnNone.type = 'button';
+            btnNone.className = 'filter-bulk-btn';
+            btnNone.innerText = 'Ninguno';
+
+            const setAllSelection = (checked) => {
+                allowedItemNames.clear();
+                uniqueNames.forEach((n) => {
+                    if (checked) allowedItemNames.add(n);
+                    const cb = checkboxesByName.get(n);
+                    if (cb) cb.checked = checked;
+                });
+                updateSummary();
+                syncVisibleMeshes();
+            };
+
+            btnAll.addEventListener('click', () => setAllSelection(true));
+            btnNone.addEventListener('click', () => setAllSelection(false));
+
+            bulkActions.appendChild(btnAll);
+            bulkActions.appendChild(btnNone);
+            listEl.appendChild(bulkActions);
+
+            uniqueNames.forEach((name) => {
+                const row = document.createElement('label');
+                row.className = 'item-filter-row';
+
+                const left = document.createElement('span');
+                left.className = 'item-filter-left';
+
+                const checkbox = document.createElement('input');
+                checkbox.type = 'checkbox';
+                checkbox.checked = true;
+                checkboxesByName.set(name, checkbox);
+
+                const nameSpan = document.createElement('span');
+                nameSpan.className = 'item-filter-name';
+                nameSpan.title = name;
+                nameSpan.innerText = name;
+
+                const countSpan = document.createElement('span');
+                countSpan.className = 'item-filter-count';
+                countSpan.innerText = `(${countsByName.get(name)})`;
+
+                checkbox.addEventListener('change', () => {
+                    if (checkbox.checked) {
+                        allowedItemNames.add(name);
+                    } else {
+                        allowedItemNames.delete(name);
+                    }
+                    updateSummary();
+                    syncVisibleMeshes();
+                });
+
+                left.appendChild(checkbox);
+                left.appendChild(nameSpan);
+                row.appendChild(left);
+                row.appendChild(countSpan);
+                listEl.appendChild(row);
+            });
+
+            document.getElementById('items-filter-section').style.display = 'block';
+        }
+
         function setupNavigation() {
             document.getElementById('btn-next').onclick = () => {
                 if (currentVisibleIndex < allItemsMeshes.length) {
-                    palletGroup.add(allItemsMeshes[currentVisibleIndex]);
                     currentVisibleIndex++;
+                    syncVisibleMeshes();
                     updateCounter();
                 }
             };
             document.getElementById('btn-back').onclick = () => {
                 if (currentVisibleIndex > 0) {
                     currentVisibleIndex--;
-                    const removedMesh = allItemsMeshes[currentVisibleIndex];
-                    palletGroup.remove(removedMesh);
-                    if (selectedBox === removedMesh) {
-                        deselectBox();
-                    }
+                    syncVisibleMeshes();
                     updateCounter();
                 }
             };
@@ -534,6 +761,8 @@
             const items = Array.isArray(pallet.packagedItems)
                 ? [...pallet.packagedItems].sort(compareItemsByPlacement)
                 : [];
+            buildItemNameFilter(items);
+
             const allOrderItems = (jsonData && Array.isArray(jsonData.pallets))
                 ? jsonData.pallets.flatMap(p => Array.isArray(p && p.packagedItems) ? p.packagedItems : [])
                 : items;
@@ -558,6 +787,7 @@
             items.forEach((item) => {
                 if (!item || !item.origin) return;
                 const key = item.itemID !== undefined && item.itemID !== null ? String(item.itemID) : String(item.itemName ?? '');
+                const groupName = getNormalizedItemName(item);
                 const color = colorById.get(key) || getWeightColor(item.weight, minWeight, maxWeight);
                 const iX = (item.dx || 0) / ESCALA; 
                 const iY = (item.dy || 0) / ESCALA; 
@@ -573,7 +803,7 @@
                     ((item.origin.x || 0) / ESCALA) + iX/2 - currentPalletDims.x/2
                 );
 
-                mesh.userData = { ...item, hex: "#" + color.getHexString() };
+                mesh.userData = { ...item, _groupName: groupName, hex: "#" + color.getHexString() };
                 const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: 0x000000 }));
                 mesh.add(edges);
                 allItemsMeshes.push(mesh);
