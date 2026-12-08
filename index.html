@@ -49,12 +49,17 @@
             font-family: monospace;
         }
 
-        .btn-group { display: flex; gap: 10px; margin-bottom: 5px; }
+        .btn-group { display: flex; gap: 10px; margin-bottom: 8px; }
+        .btn-group:last-of-type { margin-bottom: 5px; }
         .nav-btn {
-            flex: 1; background: #34C759; color: white; border: none; padding: 10px;
+            flex: 1; background: #007AFF; color: white; border: none; padding: 10px 8px;
             border-radius: 8px; font-weight: bold; cursor: pointer;
+            display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+            font-size: 0.85em;
         }
-        .nav-btn.back { background: #FF3B30; }
+        .nav-btn svg {
+            width: 15px; height: 15px; flex-shrink: 0;
+        }
 
         h3 { margin: 0 0 10px 0; color: #333; font-size: 1.1em; border-bottom: 2px solid #ccc; padding-bottom: 5px; }
         .slider-label { display: flex; justify-content: space-between; font-size: 0.85em; margin-bottom: 5px; font-weight: 600; color: #555; }
@@ -152,7 +157,7 @@
         }
         .item-filter-count {
             font-size: 0.78em;
-            color: #666;
+            color: #667;
             font-weight: 600;
             flex-shrink: 0;
         }
@@ -171,7 +176,7 @@
             background: linear-gradient(to right, hsl(120, 75%, 45%), hsl(60, 75%, 48%), hsl(0, 75%, 45%));
             border: 1px solid #bbb;
         }
-        .legend-labels { display: flex; justify-content: space-between; font-size: 0.75em; color: #666; }
+        .legend-labels { display: flex; justify-content: space-between; font-size: 0.75em; color: #667; }
         .empty-hint { font-size: 0.85em; color: #777; font-style: italic; margin: 0; }
     </style>
 </head>
@@ -193,8 +198,39 @@
         <section id="sequence-controls" style="display:none;">
             <h3>Secuencia de Carga</h3>
             <div class="btn-group">
-                <button id="btn-back" class="nav-btn back">ATRÁS</button>
-                <button id="btn-next" class="nav-btn">ADELANTE</button>
+                <button id="btn-empty" class="nav-btn empty" type="button">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M3 15v4c0 1.1.9 2 2 2h14a2 2 0 0 0 2-2v-4"></path>
+                    </svg>
+                    <span>VACIAR</span>
+                </button>
+                <button id="btn-fill" class="nav-btn fill" type="button">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+                        <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+                        <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+                        <rect x="14" y="14" width="7" height="7" rx="1"></rect>
+                    </svg>
+                    <span>RELLENAR</span>
+                </button>
+            </div>
+            <div class="btn-group">
+                <button id="btn-back" class="nav-btn back" type="button">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M3 15v4c0 1.1.9 2 2 2h14a2 2 0 0 0 2-2v-4"></path>
+                        <polyline points="8 7 12 3 16 7"></polyline>
+                        <line x1="12" y1="14" x2="12" y2="3"></line>
+                    </svg>
+                    <span>QUITAR</span>
+                </button>
+                <button id="btn-next" class="nav-btn" type="button">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M3 15v4c0 1.1.9 2 2 2h14a2 2 0 0 0 2-2v-4"></path>
+                        <polyline points="8 10 12 14 16 10"></polyline>
+                        <line x1="12" y1="3" x2="12" y2="14"></line>
+                    </svg>
+                    <span>AÑADIR</span>
+                </button>
             </div>
             <div class="counter" id="item-counter">Items: 0 / 0</div>
         </section>
@@ -227,8 +263,8 @@
 
     <aside id="sidebar-right" class="sidebar">
         <section id="pallet-info-section" style="display:none;">
-            <h3>Información del Pallet</h3>
             <div class="info-panel">
+                <h3>Información del Pallet</h3>
                 <div class="info-row"><strong>ID Pallet:</strong> <span id="summary-pallet-id">-</span></div>
                 <div class="info-row"><strong>Peso Total:</strong> <span id="summary-weight">-</span></div>
                 <div class="info-row"><strong>Volumen Usado:</strong> <span id="summary-volume">-</span></div>
@@ -249,7 +285,7 @@
         <section id="details-panel" class="info-panel" style="display:none;">
             <h3>Detalles del Item</h3>
             <div class="info-row"><strong>Nombre:</strong> <span id="det-name"></span></div>
-            <div class="info-row"><strong>ID:</strong> <span id="det-id"></span></div>
+            <div class="info-row"><strong>ID Item:</strong> <span id="det-id"></span></div>
             <div class="info-row"><strong>Peso:</strong> <span id="det-weight"></span></div>
             <div class="info-row"><strong>Origen (X,Y,Z):</strong> <br><span id="det-origin"></span></div>
             <div class="info-row"><strong>Medidas:</strong> <br><span id="det-dim"></span></div>
@@ -602,6 +638,20 @@
         }
 
         function setupNavigation() {
+            document.getElementById('btn-empty').onclick = () => {
+                if (currentVisibleIndex !== 0) {
+                    currentVisibleIndex = 0;
+                    syncVisibleMeshes();
+                    updateCounter();
+                }
+            };
+            document.getElementById('btn-fill').onclick = () => {
+                if (currentVisibleIndex !== allItemsMeshes.length) {
+                    currentVisibleIndex = allItemsMeshes.length;
+                    syncVisibleMeshes();
+                    updateCounter();
+                }
+            };
             document.getElementById('btn-next').onclick = () => {
                 if (currentVisibleIndex < allItemsMeshes.length) {
                     currentVisibleIndex++;
@@ -624,7 +674,7 @@
 
         function deselectBox() {
             if (selectedBox) {
-                selectedBox.material.opacity = 0.7;
+                selectedBox.material.opacity = 0.5;
                 selectedBox = null;
             }
             document.getElementById('details-panel').style.display = 'none';
@@ -683,7 +733,7 @@
             document.getElementById('summary-volume').innerText = (pallet.usedVolume !== undefined && pallet.usedVolume !== null) ? `${Math.round(pallet.usedVolume * 100)}%` : 'N/A';
             
             if (pallet.centreOfMass) {
-                document.getElementById('summary-com').innerText = `X:${pallet.centreOfMass.x}, Y:${pallet.centreOfMass.y}, Z:${pallet.centreOfMass.z}`;
+                document.getElementById('summary-com').innerText = `X:${pallet.centreOfMass.x} mm, Y:${pallet.centreOfMass.y} mm, Z:${pallet.centreOfMass.z} mm`;
             } else {
                 document.getElementById('summary-com').innerText = 'N/A';
             }
@@ -831,8 +881,8 @@
                 document.getElementById('det-name').innerText = d.itemName ?? '-';
                 document.getElementById('det-id').innerText = d.itemID ?? '-';
                 document.getElementById('det-weight').innerText = (d.weight !== undefined && d.weight !== null) ? `${d.weight} g` : 'N/A';
-                document.getElementById('det-origin').innerText = `X:${d.origin.x}, Y:${d.origin.y}, Z:${d.origin.z}`;
-                document.getElementById('det-dim').innerText = `${d.dx} x ${d.dy} x ${d.dz}`;
+                document.getElementById('det-origin').innerText = `X:${d.origin.x} mm, Y:${d.origin.y} mm, Z:${d.origin.z} mm`;
+                document.getElementById('det-dim').innerText = `${d.dx} mm x ${d.dy} mm x ${d.dz} mm`;
                 document.getElementById('det-stack').innerText = d.allowStacking ? "Sí" : "No";
                 document.getElementById('color-box').style.backgroundColor = d.hex;
             } else {
